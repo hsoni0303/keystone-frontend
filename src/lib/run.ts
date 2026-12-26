@@ -12,6 +12,8 @@ export interface Step {
   at: number;
   ended?: number;
   ok?: boolean;
+  /** The results it brought, by the name that figures cite. */
+  holds: string[];
 }
 export type HelperState = 'next' | 'working' | 'done' | 'failed' | 'stopped';
 export interface Helper {
@@ -35,6 +37,16 @@ export interface MadeFile {
   kind: string;
   title: string;
   files: { name: string; media_type: string; size: number }[];
+  /** A picture that stands among the words. The rest opens beside the chat. */
+  in_chat?: boolean;
+}
+export interface Researched {
+  title: string;
+  questions: { id: string; asks: string; state?: 'answered' | 'partly' | 'open'; missing?: string }[];
+  /** `shown`: it could not be opened, and what the search service showed of it was used. */
+  pages: { url: string; title: string; read: boolean; shown?: boolean }[];
+  found: number;
+  ended?: boolean;
 }
 export interface Waiting {
   id: string;
@@ -46,7 +58,7 @@ export interface Checked {
   doubts: unknown[];
   data: Data;
   data_as_of?: string | null;
-  figures: { ref: string; reads: string }[];
+  figures: { ref: string; reads: string; meaning?: string | null }[];
 }
 export interface Run {
   id: string;
@@ -65,14 +77,17 @@ export interface Run {
   /** How often its checks sent a draft back. */
   sentBack: number;
   steered: { id: string; text: string; read: boolean; helper?: string }[];
-  computer?: string;
+  computer?: { part: string; did: string };
   saved: { kind: string; key: string; text: string; before?: string | null }[];
   /** The agent that answers in the place of the one asked. */
   handedTo?: string;
   /** What came of it beside the answer: a chat of its own, an agent that was made, a stricter rule to keep. */
   came: Came[];
+  research?: Researched;
   answer?: Checked;
   error?: string;
+  /** The name of what went wrong. */
+  code?: string;
   /** The arguments of calls, as they arrive. */
   typed: Record<string, string>;
   /** Up to which event it was read. */
@@ -85,7 +100,9 @@ export type Came =
   | { what: 'job'; id: string; name: string; runs: string }
   | { what: 'rule'; id: string; tool: string; may: string }
   | { what: 'doubt'; id: string; tool: string }
-  | { what: 'file'; id: string; path: string };
+  | { what: 'file'; id: string; path: string }
+  | { what: 'draft'; id: string }
+  | { what: 'connect'; id: string; provider: string };
 
 export const newRun = (id: string, at = Date.now()): Run => ({
   id, state: 'working', startedAt: at, clock: at, steps: [], helpers: [], flows: [], made: [], sentBack: 0,
@@ -130,6 +147,9 @@ function inPhase(run: Run, id: unknown, change: (p: Flow['phases'][0]) => Flow['
   };
 }
 
+const looked = (run: Run, change: (r: Researched) => Partial<Researched>): Run =>
+  run.research ? { ...run, research: { ...run.research, ...change(run.research) } } : run;
+
 const came = (run: Run, it: Came): Run => ({ ...run, came: [...run.came.filter(c => c.what !== it.what || c.id !== it.id), it] });
 
 /** The run after one more event. */
@@ -158,14 +178,14 @@ export function add(before: Run, event: StreamEvent, id = 0, now = Date.now()): 
         ...run,
         steps: [...run.steps, {
           id: step, tool: String(data.tool), args: args && typeof args === 'object' ? (args as Data) : {},
-          helper: told.call_id ?? '', at: clock,
+          helper: told.call_id ?? '', at: clock, holds: [],
         }],
       };
     }
     case 'TOOL_CALL_RESULT': {
       const meta = (event.metadata as { langgraph?: { artifact?: Data } } | undefined)?.langgraph?.artifact ?? {};
       const ok = !meta.not_done && !/^(can't |\w+ (says: |can't be reached|failed \(|broke off))/i.test(String(event.content));
-      return { ...run, steps: run.steps.map(s => (s.id === event.toolCallId ? { ...s, ended: clock, ok } : s)) };
+      return { ...run, steps: run.steps.map(s => (s.id === event.toolCallId ? { ...s, ended: clock, ok, holds: (meta.result_ids as string[] | undefined) ?? [] } : s)) };
     }
     case 'delegation.started': {
       const call = String(data.call_id);
@@ -206,7 +226,7 @@ export function add(before: Run, event: StreamEvent, id = 0, now = Date.now()): 
     case 'artifact.made':
       return { ...run, made: [...run.made, data.artifact as MadeFile] };
     case 'computer.used':
-      return { ...run, computer: String(data.did) };
+      return { ...run, computer: { part: String(data.part), did: String(data.did) } };
     case 'memory.saved':
       return {
         ...run,
@@ -214,6 +234,22 @@ export function add(before: Run, event: StreamEvent, id = 0, now = Date.now()): 
           kind: String(data.kind), key: String(data.key), text: String(data.text ?? data.title ?? ''), before: data.before as string | null,
         }],
       };
+    case 'research.started':
+      return { ...run, research: { title: String(data.title), questions: data.questions as Researched['questions'], pages: [], found: 0 } };
+    case 'research.read':
+    case 'research.not_read':
+      return looked(run, r => ({
+        pages: [...r.pages.filter(p => p.url !== data.url), { url: String(data.url), title: String(data.title ?? ''), read: name === 'research.read', shown: data.shown === true }],
+      }));
+    case 'research.round_ended': {
+      const states = new Map((data.states as { question: string; state: 'open'; missing: string }[]).map(s => [s.question, s]));
+      return looked(run, r => ({
+        found: Number(data.evidence),
+        questions: r.questions.map(q => ({ ...q, state: states.get(q.id)?.state ?? q.state, missing: states.get(q.id)?.missing ?? q.missing })),
+      }));
+    }
+    case 'research.ended':
+      return looked(run, () => ({ ended: true, found: Number(data.evidence) }));
     case 'thread.opened':
       return came(run, { what: 'chat', id: String(data.thread_id), title: String(data.title), takes: (data.takes as number | null) ?? null });
     case 'standing.proposed': {
@@ -232,6 +268,10 @@ export function add(before: Run, event: StreamEvent, id = 0, now = Date.now()): 
       return data.worked === false ? came(run, { what: 'doubt', id: String(data.id), tool: String(data.tool) }) : run;
     case 'folder.saved':
       return came(run, { what: 'file', id: String(data.path), path: String(data.path) });
+    case 'draft.made':
+      return came(run, { what: 'draft', id: String((data.draft as Data).id) });
+    case 'connection.needed':
+      return came(run, { what: 'connect', id: String(data.provider), provider: String(data.provider) });
     case 'steer.received':
       return { ...run, steered: [...run.steered, { id: String(data.id), text: String(data.text), read: false, helper: (data.target as string | null) ?? undefined }] };
     case 'steer.delivered':
@@ -245,7 +285,7 @@ export function add(before: Run, event: StreamEvent, id = 0, now = Date.now()): 
     case 'RUN_FINISHED':
       return finish(run, 'done');
     case 'RUN_ERROR':
-      return event.code === 'run.cancelled' ? finish(run, 'stopped') : finish(run, 'failed', { error: String(event.message) });
+      return event.code === 'run.cancelled' ? finish(run, 'stopped') : finish(run, 'failed', { error: String(event.message), code: String(event.code) });
   }
   return run;
 }

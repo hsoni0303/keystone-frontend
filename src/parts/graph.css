@@ -1,0 +1,40 @@
+.graph-field {
+  background: radial-gradient(circle at 1px 1px, var(--ks-line) 1px, transparent 0) 0 0 / 18px 18px, var(--ks-side);
+}
+.graph-signal {
+  stroke: var(--ks-accent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 2;
+}
+.graph-lost {
+  stroke: var(--ks-warn);
+}
+.graph-flow {
+  stroke-dasharray: 5 6;
+}
+.graph-ring {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .graph-flow {
+    animation: graph-flow 1.6s steps(16) infinite; /* smooth enough, and drawn ten times a second only */
+  }
+  .graph-ring {
+    animation: graph-ring 2.2s ease-out infinite;
+  }
+}
+@keyframes graph-flow {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+@keyframes graph-ring {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.08, 1.25);
+  }
+}

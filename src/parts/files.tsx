@@ -1,72 +1,66 @@
-/* What agents made in the chat: a picture is shown, a small app opens in a frame of its own, the rest is downloaded. */
-import { DownloadIcon, FileTextIcon, Maximize2Icon, PlayIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { call, send } from '@/lib/api';
+/* What agents made in the chat: pictures are shown, a small app opens in a frame of its own, the rest can be looked into. */
+import { DownloadIcon, EllipsisIcon, FileSpreadsheetIcon, FileTextIcon, Maximize2Icon, PlayIcon, PresentationIcon } from 'lucide-react';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { call } from '@/lib/api';
+import { show, useHasBoard } from '@/lib/board';
 import { useChat } from '@/lib/chat';
 import { config } from '@/lib/config';
-import { download, useDo, useFiles } from '@/lib/data';
-import { size, words } from '@/lib/format';
+import { download, useDo } from '@/lib/data';
+import { cn, size, words } from '@/lib/format';
 import type { MadeFile } from '@/lib/run';
-import { Button, Empty, Lines } from '@/ui';
+import { Button, Icon, Menu } from '@/ui';
+import { canShow, isPicture, Picture, Preview } from './preview';
 
-const path = (thread: string, made: MadeFile, name: string) =>
-  `/threads/${thread}/artifacts/${made.id}/files/${encodeURIComponent(name)}`;
+export const madeAt = (thread: string, made: MadeFile, name: string) => `/threads/${thread}/artifacts/${made.id}/files/${encodeURIComponent(name)}`;
+const ICONS: Record<string, typeof FileTextIcon> = { workbook: FileSpreadsheetIcon, export: FileSpreadsheetIcon, slides: PresentationIcon };
+/** One picture of each: of a drawing there are two kinds of file. */
+const picturesOf = (made: MadeFile) => {
+  const all = made.files.filter(f => isPicture(f.name));
+  const sharp = all.filter(f => f.name.endsWith('.svg'));
+  return sharp.length ? sharp : all;
+};
 
-/** A file as an address for `<img>`: the request needs our headers, which a picture can't send. */
-function useBlob(at: string | null) {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    if (!at) return;
-    let made: string | undefined;
-    const quit = new AbortController();
-    send(at, { signal: quit.signal }).then(r => r.blob()).then(b => setUrl((made = URL.createObjectURL(b))), () => {});
-    return () => {
-      quit.abort();
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [at]);
-  return url;
-}
-
-/** `whole`: there is room to read a report, as in the panel beside the chat. */
+/** `whole`: it has a place of its own, as on the board. */
 export function Made({ made, whole }: { made: MadeFile; whole?: boolean }) {
   const thread = useChat(s => s.thread)!;
   const act = useDo();
-  const picture = made.files.find(f => f.media_type === 'image/svg+xml') ?? made.files.find(f => f.media_type.startsWith('image/'));
-  const url = useBlob(picture ? path(thread, made, picture.name) : null);
-  const report = whole ? made.files.find(f => f.media_type === 'application/pdf') : undefined;
-  const sheet = useBlob(report ? path(thread, made, report.name) : null);
+  const board = useHasBoard();
   const [page, setPage] = useState<string>();
-  const open = async () => {
+  const pictures = picturesOf(made);
+  const among = !!made.in_chat && !whole; // a picture that belongs to the words
+  const run = async () => {
     const found = await act(() => call<{ url: string }>(`/threads/${thread}/artifacts/${made.id}/page`, { method: 'POST' }));
     if (found) setPage(new URL(found.url, `${config().server}/`).href);
   };
+  const starts = useEffectEvent(() => { if (whole && made.kind === 'app') void run(); });
+  useEffect(() => starts(), [made.id]);
+  const open = !whole && board ? () => show(`made:${made.id}`) : undefined;
+  const read = whole && !pictures.length && made.kind !== 'app' ? made.files.find(f => canShow(f.name)) : undefined;
+  const Kind = ICONS[made.kind] ?? FileTextIcon;
+  const frame = page && <iframe src={page} title={made.title} sandbox="allow-scripts" className={cn('w-full border-y bg-white', whole ? 'min-h-0 flex-1' : 'h-[420px]')} />;
   return (
-    <figure className="rise grid gap-3 rounded-2xl border bg-card p-4">
-      <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="grid min-w-0 flex-1 basis-40">
-          <span className="truncate font-medium">{made.title}</span>
-          <span className="text-[13px] text-quiet">{made.kind === 'app' ? 'Small app' : words(made.kind)}</span>
+    <figure className={cn('min-w-0', whole ? 'flex min-h-0 flex-1 flex-col' : cn('rise overflow-hidden rounded-xl border', among ? 'group/pic relative bg-white' : 'justify-self-start bg-card', !among && open && 'w-full max-w-[26rem]'))}>
+      {!whole && (among || !open) && pictures[0] && (
+        <button onClick={open} disabled={!open} aria-label={`Open ${made.title}`} className={cn('block w-full bg-white p-3', !among && 'border-b')}>
+          <Picture at={madeAt(thread, made, pictures[0].name)} name={pictures[0].name} className="mx-auto max-h-[380px] max-w-full object-contain" />
+        </button>
+      )}
+      <figcaption className={cn('flex shrink-0 items-center gap-2', whole ? 'px-4 pb-2' : 'px-4 py-2.5', among && 'absolute top-1.5 right-1.5 rounded-lg bg-white p-0 text-[#1d1712] transition-opacity group-hover/pic:opacity-100 focus-within:opacity-100 pointer-fine:opacity-0')}>
+        {!whole && !among && (open || !pictures.length) && <Kind className="size-5 shrink-0 text-accent" />}
+        <span className={cn('grid min-w-0 flex-1', among && 'sr-only')}>
+          {!whole && <span className="truncate font-medium">{made.title}</span>}
+          <span className="text-[12.5px] text-quiet">{made.kind === 'app' ? 'Small app' : words(made.kind)}{pictures.length > 1 && `, ${pictures.length} sheets`}</span>
         </span>
-        {made.kind === 'app' && !page && <Button small look="solid" onClick={() => void open()}><PlayIcon /> Open</Button>}
+        {made.kind === 'app' && !page && !whole && !open && <Button small look="solid" onClick={() => void run()}><PlayIcon /> Start</Button>}
         {page && <Button small onClick={() => window.open(page, '_blank', 'noopener')}><Maximize2Icon /> In a tab</Button>}
-        {made.files.map(f => (
-          <Button key={f.name} small onClick={() => void act(() => download(path(thread, made, f.name), f.name))} title={`${f.name}, ${size(f.size)}`}>
-            <DownloadIcon /> {f.name.split('.').pop()!.toUpperCase()}
-          </Button>
-        ))}
+        {open && !among && <Button small look={made.kind === 'app' ? 'solid' : undefined} onClick={open}>{made.kind === 'app' && <PlayIcon />} Open</Button>}
+        <Menu choices={made.files.map(f => ({ say: <><DownloadIcon /> {f.name.split('.').pop()!.toUpperCase()} <span className="ml-auto pl-4 text-quiet">{size(f.size)}</span></>, go: () => void act(() => download(madeAt(thread, made, f.name), f.name)) }))}>
+          <Icon name={`Download ${made.title}`} className="size-8">{made.files.length > 1 ? <DownloadIcon /> : <EllipsisIcon />}</Icon>
+        </Menu>
       </figcaption>
-      {url && <img src={url} alt={made.title} className="max-h-[360px] w-full rounded-xl bg-white object-contain" />}
-      {sheet && <iframe src={`${sheet}#toolbar=0&view=FitH`} title={made.title} className="h-[68vh] w-full rounded-xl border bg-white" />}
-      {page && <iframe src={page} title={made.title} sandbox="allow-scripts" className="h-[420px] w-full rounded-xl border bg-white" />}
+      {frame}
+      {whole && pictures.length > 0 && <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-4 pb-4">{pictures.map(f => <Picture key={f.name} at={madeAt(thread, made, f.name)} name={f.name} className="mx-auto max-w-full rounded-lg border bg-white" />)}</div>}
+      {read && <Preview at={madeAt(thread, made, read.name)} name={read.name} />}
     </figure>
   );
-}
-
-export function Files() {
-  const thread = useChat(s => s.thread);
-  const { data } = useFiles(thread);
-  if (thread && !data) return <Lines />;
-  if (!data?.length) return <Empty><FileTextIcon className="mx-auto mb-3 size-6" />Charts, reports, spreadsheets and small apps made in this chat stand here.</Empty>;
-  return <div className="grid content-start gap-3 p-4">{data.toReversed().map(m => <Made key={m.id} made={m} whole />)}</div>;
 }

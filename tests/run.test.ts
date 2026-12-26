@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { framesOf, graphOf, layoutOf, signalsOf } from '../src/lib/graph';
 import { add, atWork, crew, newRun, through, type Run } from '../src/lib/run';
 import { split } from '../src/lib/split';
 import { events, type StreamEvent } from '../src/lib/stream';
@@ -69,6 +70,8 @@ test('says at once what is not covered, and folds the rest away', () => {
   const { main, missing, aside, of } = split('Sold: 5.\n\n**Caveats**\n- old\n\n**Not covered**\n- the PDF\n\n**Sources**\n- shop\n\n_Data as of 25 Dec 2026 23:52 IST._');
   expect([main, missing, of]).toEqual(['Sold: 5.', '**Not covered**\n- the PDF', '25 Dec 2026 23:52 IST']);
   expect(aside).toBe('**Caveats**\n- old\n\n**Sources**\n- shop');
+  const doubted = split('Sold: 5.\n\n_Data as of 25 Dec 2026._\n\n_Not fully checked: a comparison here could not be confirmed._');
+  expect([doubted.main, doubted.doubt, doubted.of]).toEqual(['Sold: 5.', 'Not fully checked: a comparison here could not be confirmed.', '25 Dec 2026']);
 });
 
 test('marks only the words that were read', () => {
@@ -94,4 +97,56 @@ test('a question handed to a colleague stays one question', () => {
   const told = [{ type: 'RUN_STARTED' }, { type: 'CUSTOM', name: 'keystone.work.handed_on', value: { data: { agent: 'helper', run_id: 'q-1' } } }, { type: 'RUN_FINISHED' }, { type: 'RUN_STARTED' }];
   const run = told.reduce((r, e, n) => add(r, e as never, n + 1), newRun('q'));
   expect([run.handedTo, run.id]).toEqual(['helper', 'q']);
+});
+
+test('the graph has each who worked and what they used, and grows as it is played', () => {
+  const run = after(swarm);
+  const whole = graphOf(run, 'festival');
+  const team = whole.nodes.find(n => n.what === 'team')!;
+  expect(whole.nodes[0]).toMatchObject({ key: 'lead', name: 'Festival', state: 'done' });
+  expect(team).toMatchObject({ of: 'reader', state: 'done', calls: run.steps.filter(s => s.helper).length });
+  expect(team.team).toHaveLength(12);
+  expect(whole.lines.map(l => l.key)).toContain(`${team.key}>tool:read_application`);
+  expect(whole.lines.some(l => l.working)).toBe(false);
+  expect(graphOf(run, 'festival', run.startedAt).nodes).toHaveLength(1);
+  const frames = framesOf(run);
+  expect(frames.at(-1)!.show).toBeCloseTo(9000);
+  const sizes = frames.map(f => graphOf(run, 'festival', f.at).nodes.length);
+  expect(sizes).toEqual(sizes.toSorted((a, b) => a - b));
+  expect(sizes.at(-1)).toBe(whole.nodes.length);
+  const signals = signalsOf(run);
+  expect(new Set(signals.map(s => s.id)).size).toBe(signals.length);
+});
+
+test('nothing of the graph stands over another, however narrow it is', () => {
+  const whole = graphOf(after(swarm), 'festival');
+  for (const width of [300, 420, 900]) {
+    const sizes = Object.fromEntries(whole.nodes.map(n => [n.key, { width: n.team ? 220 : 130, height: n.team ? 90 : 40 }]));
+    const { nodes, lines, height } = layoutOf(whole, sizes, width);
+    const all = Object.entries(nodes).map(([key, at]) => ({ ...at, ...sizes[key] }));
+    for (const [i, a] of all.entries()) {
+      expect(a.x).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.width).toBeLessThanOrEqual(width);
+      expect(a.y + a.height).toBeLessThanOrEqual(height);
+      for (const b of all.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+    }
+    expect(Object.keys(lines)).toHaveLength(whole.lines.length);
+  }
+});
+
+test('research tells what it reads, what is missing, and when it needs the person', () => {
+  const told = (name: string, data: object): StreamEvent => ({ type: 'CUSTOM', name: `keystone.${name}`, value: { type: name, data, at: '2026-12-26T10:00:00Z' } });
+  const all = [
+    told('research.started', { title: 'Trams', questions: [{ id: 'q1', text: 'What does it cost?' }, { id: 'q2', text: 'When does it run?' }] }),
+    told('research.read', { url: 'https://a.example', title: 'A' }),
+    told('research.not_read', { url: 'https://b.example' }),
+    told('research.wants_person', { site: 'b.example' }),
+    told('research.read', { url: 'https://b.example', title: 'B', shown: true }),
+    told('research.round_ended', { evidence: 7, states: [{ question: 'q1', state: 'answered', missing: '' }] }),
+    told('research.ended', { evidence: 9 }),
+  ];
+  const r = after(all).research!;
+  expect(r.pages.map(p => [p.title, p.read, p.shown])).toEqual([['A', true, false], ['B', true, true]]);
+  expect(r.questions.map(q => q.state)).toEqual(['answered', undefined]);
+  expect([r.found, r.ended]).toEqual([9, true]);
 });

@@ -1,75 +1,99 @@
 /* A checked answer, as text with tables, and what it rests on. */
-import { CheckIcon, ChevronRightIcon, CopyIcon, SquareIcon, ThumbsDownIcon, ThumbsUpIcon, Volume2Icon } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import Markdown from 'react-markdown';
-import gfm from 'remark-gfm';
+import { BookmarkIcon, CheckIcon, ChevronRightIcon, CopyIcon, DownloadIcon, EllipsisIcon, FilePenIcon, FlagIcon, PanelRightIcon, SquareIcon, ThumbsDownIcon, ThumbsUpIcon, Volume2Icon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { call, send } from '@/lib/api';
+import { newPage, show, useBoard, useHasBoard } from '@/lib/board';
 import { useChat } from '@/lib/chat';
-import { useCan, useDo, useParts, useRatings, useSpeaks } from '@/lib/data';
-import { cn, words } from '@/lib/format';
+import { saveAs, useCan, useDo, useParts, useRatings, useSpeech } from '@/lib/data';
+import type { MadeFile } from '@/lib/run';
+import { toast } from 'sonner';
+import { voice } from '@/lib/call';
+import { cn } from '@/lib/format';
 import { split } from '@/lib/split';
-import { Button, Field, Icon } from '@/ui';
-
-/** A name of a column as it comes from code reads as words. */
-const plain = (children: ReactNode) =>
-  typeof children === 'string' && /^[a-z0-9]+(_[a-z0-9]+)*$/.test(children) ? words(children) : children;
-/** Figures, dates and single words stay on one line. */
-const SHORT = /^(\S+|[-−+]?[£$€]?[\d.,]+ \S{1,4}|\d{1,2} \w{3} \d{4}.{0,10})$/;
-
-const Text = memo(function Text({ children }: { children: string }) {
-  return (
-    <Markdown
-      remarkPlugins={[gfm]}
-      components={{
-        a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
-        img: ({ alt }) => <span className="text-quiet">{alt}</span>,
-        table: ({ children }) => (
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="nums w-full border-collapse text-[14px]">{children}</table>
-          </div>
-        ),
-        th: ({ children }) => <th className="border-b bg-side px-3 py-2 text-left text-[13px] font-semibold whitespace-nowrap">{plain(children)}</th>,
-        td: ({ children }) => (
-          <td className={cn('border-b border-line/60 px-3 py-2 align-top', typeof children === 'string' && SHORT.test(children) && 'whitespace-nowrap')}>
-            {children}
-          </td>
-        ),
-      }}
-    >
-      {children}
-    </Markdown>
-  );
-});
+import { tables, without } from '@/lib/tables';
+import { Button, Field, Icon, Menu, type Choice } from '@/ui';
+import { Made } from './files';
+import { Text } from './text';
 
 /** `id`: the message it is, so that it can be rated and read aloud. */
-export function Answer({ text, id, children }: { text: string; id?: string; children?: ReactNode }) {
-  const { main, aside, missing, of } = useMemo(() => split(text), [text]);
+export function Answer({ text, id, bubble, foot, again, more = [], children, question, made = [] }: { text: string; id?: string; /** What was asked: then its longer tables stand on the board of the chat, where there is one. */ question?: string; made?: MadeFile[]; /** To have it answered once more. */ again?: ReactNode; more?: Choice[]; /** It is said in a conversation. */ bubble?: boolean; foot?: ReactNode; children?: ReactNode }) {
+  const { main, aside, missing, doubt, of } = useMemo(() => split(text), [text]);
   const [open, setOpen] = useState(false);
+  const has = useHasBoard();
+  const board = useBoard(s => s.there) && has && !!question;
+  const [said, there] = useMemo(() => (board ? [without(main), tables(main, 'Details').filter(t => t.beside)] : [main, []]), [board, main]);
   return (
-    <div className="grid grid-cols-1 gap-3">
-      <div className="answer"><Text>{main}</Text></div>
-      {missing && <div className="answer text-[14px]!"><Text>{missing}</Text></div>}
+    <div className="group/answer grid grid-cols-1 gap-3">
+      {made.filter(m => m.in_chat).map(m => <Made key={m.id} made={m} />)}
+      <div className={cn('grid grid-cols-1 gap-3', bubble && 'rise justify-self-start rounded-2xl rounded-bl-lg bg-soft px-4.5 py-3')}>
+        {said && <div className="answer"><Text>{said}</Text></div>}
+        {missing && <div className="answer text-[13px]! text-quiet"><Text>{bubble ? missing.replace(/^\*\*.+\*\*$/gm, '').replace(/^- (.+)\n?/gm, '$1\n\n').trim() : missing}</Text></div>}
+      </div>
       {children}
-      <div className="-ml-2 flex flex-wrap items-center gap-x-1 text-[13px] text-quiet">
+      {made.filter(m => !m.in_chat).map(m => <Made key={m.id} made={m} />)}
+      {there.length > 0 && <OnBoard question={question!} of={there.map(t => t.title)} />}
+      <div className={cn('flex flex-wrap items-center gap-x-1 text-[12.5px] text-quiet', bubble ? '-mt-2 pl-2 transition-opacity [@media(hover:hover)]:opacity-0 group-hover/answer:opacity-100 focus-within:opacity-100' : '-ml-2')}>
+        {foot}
         <Copy text={text} />
+        {id && <Keep id={id} />}
         {id && <Aloud id={id} />}
         {id && <Rate id={id} />}
-        {of && <span className="px-1.5">Figures as of {of}</span>}
-        {aside && (
+        {again}
+        {id && <More text={main} id={id} more={more} />}
+        {of && !bubble && /\d/.test(main) && <span className="px-1.5">Figures as of {of}</span>}
+        {(aside || doubt) && (
           <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex h-8 items-center gap-1 rounded-full px-2.5 hover:bg-soft hover:text-ink">
-            What to know about it <ChevronRightIcon className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
+            {doubt ? 'Not fully checked' : 'What to know about it'} <ChevronRightIcon className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
           </button>
         )}
       </div>
-      {open && <div className="answer rise border-l-2 pl-4 text-[14px]! text-quiet"><Text>{aside}</Text></div>}
+      {open && <div className="answer rise border-l-2 pl-4 text-[13px]! text-quiet"><Text>{[doubt, aside].filter(Boolean).join('\n\n')}</Text></div>}
     </div>
   );
+}
+
+/** What of the answer stands on the board. */
+const OnBoard = ({ question, of }: { question: string; of: string[] }) => (
+  <button onClick={() => show(`at:${question}`)} className="rise group/on flex max-w-full items-center gap-2.5 justify-self-start rounded-xl border bg-card py-2 pr-3.5 pl-3 text-left text-[12.5px] transition hover:-translate-y-px hover:border-accent/50 hover:shadow-low">
+    <PanelRightIcon className="size-4 shrink-0 text-accent" /><span className="shrink-0 font-medium">On the Board</span><span className="min-w-0 truncate text-quiet">{of.join(', ')}</span>
+  </button>
+);
+
+/** Keeps the answer as a note, with what it rests on. */
+function Keep({ id }: { id: string }) {
+  const thread = useChat(s => s.thread);
+  const has = useParts();
+  const act = useDo();
+  const [kept, setKept] = useState(false);
+  if (!thread || !has('notes')) return null;
+  return <Icon name="Keep as a note" aria-pressed={kept} className="size-8 aria-pressed:text-accent" onClick={() => void act(() => call(`/threads/${thread}/messages/${id}/note`, { method: 'POST' }), 'It is in your notes.').then(done => done && setKept(true))}><BookmarkIcon className={cn(kept && 'fill-current')} /></Icon>;
+}
+
+/** What is done less often with an answer. */
+function More({ text, id, more }: { text: string; id: string; more: Choice[] }) {
+  const thread = useChat(s => s.thread);
+  const has = useParts();
+  const board = useHasBoard();
+  const rated = useCan()('feedback');
+  const act = useDo();
+  const name = text.replace(/[#*_`|]/g, '').trim().split(/[\n.:]/)[0].split(' ').slice(0, 7).join(' ');
+  const report = async () => {
+    const said = await act(() => call<{ code: string }>(`/threads/${thread}/answers/${id}/problem`, { method: 'POST' }));
+    if (said) toast(`Reported. Whoever helps you finds it by ${said.code}.`, { duration: 20_000 });
+  };
+  const choices: Choice[] = [
+    ...more,
+    ...(board && has('folder') ? [{ say: <><FilePenIcon /> Go on with it as a page</>, go: () => void act(() => newPage(name, `${text}\n`, thread!)) }] : []),
+    { say: <><DownloadIcon /> Download as text</>, go: () => saveAs(new Blob([text], { type: 'text/markdown' }), `${name || 'Answer'}.md`) },
+    ...(rated ? [{ say: <><FlagIcon /> Report a problem</>, go: () => void report() }] : []),
+  ];
+  return <Menu align="start" choices={choices}><Icon name="More" className="size-8"><EllipsisIcon /></Icon></Menu>;
 }
 
 function Aloud({ id }: { id: string }) {
   const thread = useChat(s => s.thread);
   const has = useParts();
-  const speaks = useSpeaks(has('voice'));
+  const speaks = useSpeech(has('voice'))?.speaks;
   const act = useDo();
   const [on, setOn] = useState(false);
   const sound = useRef<HTMLAudioElement>(null);
@@ -83,7 +107,7 @@ function Aloud({ id }: { id: string }) {
   if (!speaks) return null;
   const read = async () => {
     setOn(true);
-    const said = await act(async () => (await send(`/threads/${thread}/messages/${id}/speech?short=true`)).blob());
+    const said = await act(async () => (await send(`/threads/${thread}/messages/${id}/speech?short=true${voice() ? `&voice=${encodeURIComponent(voice()!)}` : ''}`)).blob());
     if (!said) return setOn(false);
     sound.current = new Audio(URL.createObjectURL(said));
     sound.current.onended = quiet;

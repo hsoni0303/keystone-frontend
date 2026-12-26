@@ -1,0 +1,87 @@
+/* The colours of the graph, and how the agents move. All of it stands still for readers who ask for less movement. */
+:root {
+  --fig-0: #12857e;
+  --fig-1: #d9822b;
+  --fig-2: #d9543f;
+  --fig-3: #3f74d1;
+  --fig-4: #8a55bd;
+  --fig-5: #5c8a2c;
+}
+.dark {
+  --fig-0: #35a79e;
+  --fig-1: #e39a4a;
+  --fig-2: #e87561;
+  --fig-3: #6b98ea;
+  --fig-4: #ab7ddb;
+  --fig-5: #82b04e;
+}
+.fig-shade {
+  fill: #0002;
+}
+.fig-asks {
+  fill: var(--ks-warn);
+  stroke: var(--ks-ground);
+  stroke-width: 2;
+}
+.fig-shade,
+.fig-look,
+.fig-eyes,
+.fig-asks {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.figure[data-mood='asleep'],
+.figure[data-mood='blocked'] {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .figure:not([data-still]) .fig-eyes {
+    animation: fig-blink 5.6s infinite;
+  }
+  .figure:not([data-still])[data-mood='working'] .fig-look {
+    animation: fig-read 1.9s ease-in-out infinite;
+  }
+  .figure:not([data-still])[data-mood='thinking'] .fig-look {
+    animation: fig-wonder 3.6s ease-in-out infinite;
+  }
+  .figure:not([data-still]) .fig-asks {
+    animation: fig-asks 1.8s ease-in-out infinite;
+  }
+}
+@keyframes fig-blink {
+  0%,
+  93%,
+  100% {
+    transform: none;
+  }
+  96.5% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes fig-read {
+  0%,
+  100% {
+    transform: translate(-2.4px, 1px);
+  }
+  50% {
+    transform: translate(2.4px, 1px);
+  }
+}
+@keyframes fig-wonder {
+  0%,
+  40% {
+    transform: translate(2.4px, -2.5px);
+  }
+  50%,
+  90% {
+    transform: translate(-2.4px, -2.5px);
+  }
+  100% {
+    transform: translate(2.4px, -2.5px);
+  }
+}
+@keyframes fig-asks {
+  50% {
+    transform: scale(1.25);
+  }
+}

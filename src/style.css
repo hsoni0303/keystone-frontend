@@ -1,40 +1,68 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/instrument-sans/standard.css';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
+@import '@fontsource/young-serif/latin.css';
+@import '@fontsource/young-serif/latin-ext.css';
 @source './';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* moss on stone: the page is one stone ground, what is made stands on white sheets, and one green is for what can be done */
 :root {
-  --ks-ground: #ffffff;
-  --ks-side: #f6f7f7;
+  --ks-ground: #f7f8f4;
+  --ks-side: #f0f2eb;
   --ks-card: #ffffff;
-  --ks-soft: #eef0f0;
-  --ks-line: #dfe3e3;
-  --ks-ink: #15191a;
-  --ks-quiet: #5a6467;
-  --ks-accent: #0f6b66;
-  --ks-accent-soft: #e2f0ee;
-  --ks-warn: #8f5200;
-  --ks-warn-soft: #fbf0df;
-  --ks-bad: #b3261e;
+  --ks-soft: #e9ede2;
+  --ks-line: #dde1d5;
+  --ks-ink: #1b201a;
+  --ks-quiet: #5a6255;
+  --ks-accent: #1f6b47;
+  --ks-accent-soft: #e2efe5;
+  --ks-warn: #865600;
+  --ks-warn-soft: #fbf0da;
+  --ks-bad: #ad2f24;
+  /* light on the edge of what stands out, and the shadow under it */
+  --ks-shine: rgb(255 255 255 / 0.28);
+  --ks-shade: 27 36 22;
+  /* the cards of notes */
+  --ks-note-red: #fbdcd5;
+  --ks-note-orange: #fde5c8;
+  --ks-note-yellow: #fdf3bf;
+  --ks-note-green: #dcf0cf;
+  --ks-note-teal: #cfeee3;
+  --ks-note-blue: #d5e7f7;
+  --ks-note-purple: #e6dcf5;
+  --ks-note-pink: #f9dbe8;
 }
 .dark {
   color-scheme: dark;
-  --ks-ground: #131617;
-  --ks-side: #0e1011;
-  --ks-card: #1a1e1f;
-  --ks-soft: #24292b;
-  --ks-line: #30373a;
-  --ks-ink: #edf0f0;
-  --ks-quiet: #a0abae;
-  --ks-accent: #6cc7bf;
-  --ks-accent-soft: #17302e;
-  --ks-warn: #e9b063;
-  --ks-warn-soft: #32270f;
-  --ks-bad: #ff8d85;
+  --ks-ground: #121510;
+  --ks-side: #0e110d;
+  --ks-card: #1c201a;
+  --ks-soft: #252a22;
+  --ks-line: #30362c;
+  --ks-ink: #eef1ea;
+  --ks-quiet: #a4ac9d;
+  --ks-accent: #86d0a1;
+  --ks-accent-soft: #1c3425;
+  --ks-warn: #e6b35a;
+  --ks-warn-soft: #33280f;
+  --ks-bad: #ff9187;
+  --ks-shine: rgb(255 255 255 / 0.4);
+  --ks-shade: 0 0 0;
+  --ks-note-red: #5c2a24;
+  --ks-note-orange: #5f3c17;
+  --ks-note-yellow: #544712;
+  --ks-note-green: #2f4a26;
+  --ks-note-teal: #1b4a42;
+  --ks-note-blue: #24435c;
+  --ks-note-purple: #443259;
+  --ks-note-pink: #5a2c45;
 }
 @theme inline {
-  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-head: 'Young Serif', ui-serif, Georgia, serif;
+  --shadow-low: 0 1px 2px rgb(var(--ks-shade) / 0.08), 0 3px 10px -6px rgb(var(--ks-shade) / 0.14);
+  --shadow-high: 0 2px 6px rgb(var(--ks-shade) / 0.06), 0 24px 56px -18px rgb(var(--ks-shade) / 0.34);
   --color-ground: var(--ks-ground);
   --color-side: var(--ks-side);
   --color-card: var(--ks-card);
@@ -49,15 +77,29 @@
   --color-bad: var(--ks-bad);
 }
 @layer base {
+  /* the page is compact; a finger gets more room */
+  .ks,
+  .ks-over {
+    --spacing: 0.22rem;
+    --text-base: 15px;
+  }
+  @media (pointer: coarse) {
+    .ks,
+    .ks-over {
+      --spacing: 0.25rem;
+      --text-base: 16px;
+    }
+  }
   .ks {
     font-family: var(--font-sans);
-    font-size: 14.5px;
-    line-height: 1.5;
+    font-size: 14px;
+    line-height: 1.45;
     color: var(--ks-ink);
     background: var(--ks-ground);
     -webkit-font-smoothing: antialiased;
   }
   .ks *,
+  .ks-over,
   .ks-over * {
     border-color: var(--ks-line);
   }
@@ -74,20 +116,99 @@
     outline: none;
   }
 }
+/* names and greetings; the face has one weight */
 .wide {
-  font-stretch: 108%;
-  letter-spacing: -0.015em;
+  font-family: var(--font-head);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+/* the one thing to press: light from above, a glow in its own colour, a sweep of light under the pointer */
+.gloss {
+  position: relative;
+  overflow: hidden;
+  color: var(--ks-ground);
+  background: linear-gradient(160deg, color-mix(in oklab, var(--ks-accent) 86%, white), var(--ks-accent) 55%, color-mix(in oklab, var(--ks-accent) 88%, black));
+  box-shadow:
+    inset 0 1px 0 var(--ks-shine),
+    0 6px 16px -8px color-mix(in oklab, var(--ks-accent) 75%, transparent);
+}
+.gloss::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.32) 50%, transparent 65%);
+  translate: -100%;
+}
+/* what lies over the page lets a little of it through */
+.glass {
+  background: color-mix(in oklab, var(--ks-card) 86%, transparent);
+  backdrop-filter: blur(20px) saturate(1.5);
 }
 .nums {
   font-variant-numeric: tabular-nums;
 }
+/* a hair, and only while the pointer is over what scrolls */
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar {
+    width: 3px;
+    height: 3px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: transparent;
+  }
+  :hover::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--ks-quiet) 40%, transparent);
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--ks-quiet) 35%, transparent) transparent;
+  }
+}
+
+/* the message that a search led to */
+.found {
+  scroll-margin-top: 1rem;
+  animation: found 2s ease-out;
+}
+@keyframes found {
+  0%,
+  60% {
+    background: var(--ks-accent-soft);
+    box-shadow: 0 0 0 0.75rem var(--ks-accent-soft);
+    border-radius: 0.5rem;
+  }
+}
+
+.beside {
+  --sheet: var(--ks-card);
+}
+/* a table: lines between rows only, and what stays in view lies over the rest */
+.data-table th,
+.data-table td {
+  background: var(--sheet, var(--ks-ground));
+  border-bottom: 1px solid var(--ks-line);
+}
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: 0;
+}
+.data-table th:first-child > button {
+  padding-left: 0;
+}
+.data-table tbody tr:hover td {
+  background: var(--ks-side);
+}
+
 /* an answer's text */
 .answer > * + * {
   margin-top: 0.8em;
 }
 .answer {
-  font-size: 15.5px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.55;
 }
 .answer ul,
 .answer ol {
@@ -119,6 +240,47 @@
   padding: 0.1em 0.35em;
   border-radius: 5px;
 }
+.answer pre {
+  overflow-x: auto;
+  background: var(--ks-soft);
+  padding: 0.8em 1em;
+  border-radius: 10px;
+  line-height: 1.55;
+}
+.answer pre code {
+  background: none;
+  padding: 0;
+}
+.answer .sources {
+  margin-left: 0.4em;
+}
+.answer .sources a {
+  display: inline-block;
+  margin-right: 0.3em;
+  padding: 0 0.6em;
+  border-radius: 99px;
+  background: var(--ks-soft);
+  color: var(--ks-quiet);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-decoration: none;
+}
+.answer .sources a:hover {
+  color: var(--ks-ink);
+}
+/* a note is a coloured card, and what stands on it takes its tones from the ink and the colour */
+.note {
+  --ks-quiet: color-mix(in oklab, var(--ks-ink) 74%, var(--note));
+  --ks-line: color-mix(in oklab, var(--ks-ink) 16%, var(--note));
+  --ks-soft: color-mix(in oklab, var(--ks-ink) 8%, var(--note));
+  --ks-accent: var(--ks-ink);
+  --sheet: var(--note);
+  background: var(--note);
+}
+.note .data-table tbody tr:hover td {
+  background: var(--ks-soft);
+}
+
 /* one box, two faces: send and stop */
 .swap {
   display: grid;
@@ -131,8 +293,51 @@
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .gloss:hover::after {
+    translate: 100%;
+    transition: translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  /* pictures answer the pointer, each in its own way */
+  .ks :is(button, a, [role^='menuitem']) .lucide {
+    transition:
+      rotate 0.28s cubic-bezier(0.3, 1.6, 0.5, 1),
+      translate 0.28s cubic-bezier(0.3, 1.6, 0.5, 1),
+      scale 0.28s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .ks :is(button, a, [role^='menuitem']):is(:hover, [data-highlighted]) {
+    :is(.lucide-plus, .lucide-x) {
+      rotate: 90deg;
+    }
+    :is(.lucide-settings, .lucide-refresh-cw, .lucide-rotate-ccw) {
+      rotate: 60deg;
+    }
+    :is(.lucide-square-pen, .lucide-pencil, .lucide-telescope, .lucide-paperclip, .lucide-library) {
+      rotate: -10deg;
+    }
+    :is(.lucide-search, .lucide-sparkles, .lucide-bot, .lucide-folder-kanban, .lucide-messages-square, .lucide-mic, .lucide-audio-lines) {
+      scale: 1.14;
+    }
+    .lucide-arrow-up {
+      translate: 0 -2px;
+    }
+    :is(.lucide-arrow-right, .lucide-chevron-right) {
+      translate: 2px;
+    }
+    :is(.lucide-bell, .lucide-alarm-clock) {
+      animation: ring 0.5s ease-in-out;
+    }
+  }
   .rise {
     animation: rise 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  /* what opens beside the chat comes from its side */
+  .beside {
+    animation: beside 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  /* the arch closes: each stone comes to its place, the middle one last */
+  .arch > * {
+    animation: laid 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+    animation-delay: calc(var(--n) * 55ms);
   }
   .swap > * {
     transition:
@@ -149,10 +354,30 @@
     animation: busy 1.6s ease-in-out infinite;
   }
 }
+@keyframes ring {
+  25% {
+    rotate: 14deg;
+  }
+  60% {
+    rotate: -10deg;
+  }
+}
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+}
+@keyframes beside {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+@keyframes laid {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
   }
 }
 @keyframes stone {

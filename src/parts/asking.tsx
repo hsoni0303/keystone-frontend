@@ -1,13 +1,15 @@
 /* What a run waits for: a question, a yes to an action, a computer handed over, or a secret for a page. */
-import { BotIcon, MonitorIcon, ShieldCheckIcon } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRightIcon, ArrowUpIcon, BotIcon, MonitorIcon, PencilIcon, ShieldCheckIcon } from 'lucide-react';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { call } from '@/lib/api';
-import { reply, useChat } from '@/lib/chat';
+import { useChat, useRoom } from '@/lib/chat';
 import { useCan, useDo } from '@/lib/data';
 import { words } from '@/lib/format';
 import { go } from '@/lib/nav';
 import type { Waiting } from '@/lib/run';
-import { Button, Card, Field } from '@/ui';
+import { Button, Card, Field, Icon } from '@/ui';
+import { Plan } from './research';
 
 type Data = Record<string, unknown>;
 interface Action {
@@ -17,7 +19,7 @@ interface Action {
 }
 
 export function Asking() {
-  const { waiting, live } = useChat();
+  const { waiting, live } = useChat(useShallow(s => ({ waiting: s.waiting, live: s.live })));
   if (live) return null;
   return waiting.map(w => <One key={w.id} of={w} />);
 }
@@ -25,40 +27,74 @@ export function Asking() {
 function One({ of }: { of: Waiting }) {
   const value = of.value;
   if (Array.isArray(value.action_requests)) return <Approve of={of} actions={value.action_requests as Action[]} />;
+  if (value.research) return <Plan of={of} />;
   if (value.own_agent) return <Draft of={of} />;
   if (value.secret) return <Secret of={of} />;
   if (value.computer === 'person') return <Yours of={of} />;
   return <Question of={of} />;
 }
 
-function Question({ of }: { of: Waiting }) {
-  const [text, setText] = useState('');
-  const options = (of.value.options as string[] | undefined) ?? [];
+/** Two short answers stand beside each other; more or longer ones are rows, which their number picks too. */
+export function Ask({ question, options = [], assumption, reply }: { question: string; options?: string[]; /** What is taken where nobody answers. */ assumption?: string; reply: (answer: string) => void }) {
+  const [own, setOwn] = useState<string>();
+  const [, ask, note] = /^(.+?\?)\s+(.+)$/s.exec(question) ?? [null, question, ''];
+  const either = options.length > 0 && options.length < 3 && options.every(o => o.length < 18);
+  const writes = own !== undefined || !options.length;
+  const pick = useEffectEvent((e: KeyboardEvent) => {
+    const at = e.target as HTMLElement;
+    if (either || writes || e.metaKey || e.ctrlKey || e.altKey || at.closest('input, [contenteditable]') || (at instanceof HTMLTextAreaElement && at.value)) return;
+    const chosen = options[Number(e.key) - 1];
+    if (!chosen) return;
+    e.preventDefault();
+    reply(chosen);
+  });
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => pick(e);
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, []);
   return (
-    <Card aria-label="A question for you">
-      <p className="font-medium text-pretty">{String(of.value.question)}</p>
-      {options.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {options.map(o => <Button key={o} onClick={() => void reply(of, o)} className="h-auto min-h-9 py-1.5 whitespace-normal">{o}</Button>)}
+    <Card aria-label="A question for you" className="max-w-[30rem] justify-self-start">
+      <div className="grid gap-0.5 px-1">
+        <p className="text-[15px] font-semibold text-pretty">{ask}</p>
+        {note && <p className="text-pretty text-quiet">{note}</p>}
+      </div>
+      {either ? (
+        <div className="grid grid-cols-2 gap-2">
+          {options.map((o, n) => <Button key={o} look={n ? 'line' : 'solid'} onClick={() => reply(o)} className="rounded-xl">{o}</Button>)}
         </div>
+      ) : options.length > 0 && (
+        <ul className="grid gap-0.5">
+          {options.map((o, n) => (
+            <li key={o}><button onClick={() => reply(o)} className="group/pick flex w-full items-center gap-3 rounded-xl px-1.5 py-1.5 text-left transition-colors hover:bg-accent-soft">
+              <kbd className="nums grid size-6 shrink-0 place-items-center rounded-lg bg-soft font-sans text-[12px] text-quiet transition-colors group-hover/pick:bg-accent group-hover/pick:text-ground">{n + 1}</kbd>
+              <span className="min-w-0 flex-1 text-pretty">{o}</span>
+              <ArrowRightIcon className="size-4 shrink-0 text-accent opacity-0 transition-opacity group-hover/pick:opacity-100" />
+            </button></li>
+          ))}
+          {!writes && <li><button onClick={() => setOwn('')} className="flex w-full items-center gap-3 rounded-xl px-1.5 py-1.5 text-left text-quiet transition-colors hover:bg-soft hover:text-ink"><span className="grid size-6 shrink-0 place-items-center"><PencilIcon className="size-3.5" /></span>Something else</button></li>}
+        </ul>
       )}
-      <form
-        className="flex gap-2"
-        onSubmit={e => {
-          e.preventDefault();
-          if (text.trim()) void reply(of, text.trim());
-        }}
-      >
-        <Field aria-label="Your answer" placeholder={options.length ? 'Or in your own words' : 'Your answer'} value={text} onChange={e => setText(e.target.value)} />
-        <Button type="submit" look="solid" disabled={!text.trim()} className="h-10">Answer</Button>
-      </form>
-      {of.value.assumption != null && <p className="text-[13px] text-quiet">Without an answer: {String(of.value.assumption)}</p>}
+      {writes && !either && (
+        <form className="rise flex items-center gap-1 rounded-xl border bg-ground pr-1 pl-3 focus-within:border-accent/60" onSubmit={e => (e.preventDefault(), own?.trim() && reply(own.trim()))}>
+          <input autoFocus={own !== undefined} aria-label="Your answer" placeholder="Your answer" value={own ?? ''} onChange={e => setOwn(e.target.value)} className="h-9 min-w-0 flex-1 bg-transparent placeholder:text-quiet" />
+          <Icon name="Answer" type="submit" disabled={!own?.trim()} className="size-8 text-accent"><ArrowUpIcon /></Icon>
+        </form>
+      )}
+      {assumption && <p title={assumption} className="line-clamp-2 px-1 text-[12.5px] text-quiet">Without an answer: {assumption}</p>}
     </Card>
   );
 }
 
+function Question({ of }: { of: Waiting }) {
+  const { reply } = useRoom();
+  const { question, options, assumption } = of.value as { question: string; options?: string[]; assumption?: string };
+  return <Ask question={String(question)} options={options ?? []} assumption={assumption ?? undefined} reply={answer => void reply(of, answer)} />;
+}
+
 /** An agent, or a change of one, as it would be kept. */
 function Draft({ of }: { of: Waiting }) {
+  const { reply } = useRoom();
   const { name, changes, ...whole } = of.value.own_agent as { name: string; changes?: Data } & Data;
   const say = (v: unknown): string =>
     Array.isArray(v) ? v.map(say).filter(Boolean).join('\n')
@@ -67,9 +103,9 @@ function Draft({ of }: { of: Waiting }) {
   const SAYS: Record<string, string> = { name: 'Name', does: 'Does', instructions: 'Goes about it', tools: 'May use', depth: 'Looks', jobs: 'By itself' };
   const options = (of.value.options as string[] | undefined) ?? [];
   return (
-    <Card aria-label="An agent of your own">
+    <Card aria-label="A bot of your own" className="max-w-[34rem] justify-self-start">
       <p className="flex items-center gap-2 font-medium"><BotIcon className="size-[18px] text-accent" />{String(of.value.question)}</p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 rounded-xl bg-side px-3.5 py-2.5">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 rounded-lg bg-side px-3.5 py-2.5">
         {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-quiet">{SAYS[k] ?? words(k)}</dt><dd className="whitespace-pre-wrap wrap-anywhere">{v}</dd></div>)}
       </dl>
       <div className="flex flex-wrap gap-2">
@@ -80,6 +116,7 @@ function Draft({ of }: { of: Waiting }) {
 }
 
 function Approve({ of, actions }: { of: Waiting; actions: Action[] }) {
+  const { reply } = useRoom();
   const can = useCan();
   const act = useDo();
   const [always, setAlways] = useState(false);
@@ -93,13 +130,13 @@ function Approve({ of, actions }: { of: Waiting; actions: Action[] }) {
   };
   const outside = actions.some(a => a.description?.includes('content from outside'));
   return (
-    <Card aria-label="Needs your yes">
-      <p className="flex items-center gap-2 font-medium">
+    <Card aria-label="Needs your yes" className="max-w-[30rem] min-w-[min(100%,22rem)] justify-self-start">
+      <p className="flex items-center gap-2 px-1 text-[15px] font-semibold">
         <ShieldCheckIcon className="size-[18px] text-warn" />
         {one ? `${words(one.name)}?` : `Do these ${actions.length} things?`}
       </p>
       {actions.map((a, i) => (
-        <dl key={i} className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 rounded-xl bg-side px-3.5 py-2.5">
+        <dl key={i} className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 rounded-lg bg-side px-3.5 py-2.5">
           {!one && <dt className="col-span-2 font-medium">{words(a.name)}</dt>}
           {Object.entries(a.args).map(([name, value]) => (
             <div key={name} className="contents">
@@ -109,12 +146,12 @@ function Approve({ of, actions }: { of: Waiting; actions: Action[] }) {
           ))}
         </dl>
       ))}
-      {outside && <p className="text-[13px] text-pretty text-warn">It read text from outside before it asked for this. Check that it is what you wanted.</p>}
+      {outside && <p className="text-[12.5px] text-pretty text-warn">It read text from outside before it asked for this. Check that it is what you wanted.</p>}
       {one && can('rules') && <Always tool={one.name} on={always} set={setAlways} />}
       {not === null ? (
-        <div className="flex flex-wrap gap-2">
-          <Button look="solid" onClick={() => void yes()}>Yes, do it</Button>
-          <Button onClick={() => setNot('')}>No</Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button look="solid" onClick={() => void yes()} className="rounded-xl">Yes</Button>
+          <Button onClick={() => setNot('')} className="rounded-xl">No</Button>
         </div>
       ) : (
         <form className="flex flex-wrap gap-2" onSubmit={e => (e.preventDefault(), say('reject', not.trim() || undefined))}>
@@ -136,7 +173,7 @@ function Always({ tool, on, set }: { tool: string; on: boolean; set: (on: boolea
   }
   if (!may) return null;
   return (
-    <label className="flex items-center gap-2.5 text-[13px]">
+    <label className="flex items-center gap-2.5 text-[12.5px]">
       <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} className="size-4 accent-accent" />
       Don’t ask me about this again
     </label>
@@ -147,18 +184,19 @@ const WANTS: Record<string, string> = {
   sign_in: 'needs you to sign in', captcha: 'asks for a human', payment: 'asks for a payment', other: 'needs you',
 };
 function Yours({ of }: { of: Waiting }) {
+  const { reply } = useRoom();
   const wall = of.value.wall as { wants: string; site: string } | undefined;
   const done = (of.value.options as string[] | undefined)?.[0] ?? 'Done';
   return (
-    <Card aria-label="The computer is yours" className="border-accent/50">
+    <Card aria-label="The computer is yours" className="max-w-[30rem] justify-self-start border-accent/50">
       <p className="flex items-center gap-2 font-medium">
         <MonitorIcon className="size-[18px] text-accent" />
         {wall?.site ? `${wall.site} ${WANTS[wall.wants] ?? WANTS.other}` : 'The computer is yours for a moment'}
       </p>
       <p className="text-pretty">{String(of.value.question)}</p>
-      <p className="text-[13px] text-pretty text-quiet">While you have it, the agent sees nothing of what you type or do.</p>
+      <p className="text-[12.5px] text-quiet">The bot sees nothing of what you do there.</p>
       <div className="flex flex-wrap gap-2">
-        <Button look="accent" onClick={() => go({ panel: 'computer' })}>Open the computer</Button>
+        <Button look="solid" onClick={() => go({ panel: 'computer' })}>Open the computer</Button>
         <Button onClick={() => void reply(of, done)}>{done}</Button>
       </div>
     </Card>
@@ -166,6 +204,7 @@ function Yours({ of }: { of: Waiting }) {
 }
 
 function Secret({ of }: { of: Waiting }) {
+  const { reply } = useRoom();
   const thread = useChat(s => s.thread);
   const act = useDo();
   const [value, setValue] = useState('');

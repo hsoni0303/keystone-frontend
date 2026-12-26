@@ -9,6 +9,11 @@ export const words = (name: string) => {
   const said = name.replace(/[_-]+/g, ' ').trim();
   return said.charAt(0).toUpperCase() + said.slice(1);
 };
+/** With a capital, to stand at the beginning. */
+export const first = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** Times of the person's own zone need no zone behind them. */
+export const here = (text: string) => text.replace(` (${HERE})`, '');
 export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** How long something took, or takes. */
@@ -31,7 +36,7 @@ export function when(at: string | number | Date, now = new Date()) {
 export const size = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : bytes < 1_048_576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`;
 
-const host = (url: unknown) => {
+export const hostOf = (url: unknown) => {
   try {
     return new URL(String(url)).host.replace(/^www\./, '');
   } catch {
@@ -42,20 +47,20 @@ const short = (x: unknown, most = 60) => {
   const said = String(x ?? '');
   return said.length > most ? `${said.slice(0, most - 1).trimEnd()}…` : said;
 };
-/** What a tool did, in words. Keystone's own have theirs here; a project's are named in the settings. */
 /** What it does right now: `did`, for what takes long enough to be read while it is under way. */
 export const does = (tool: string, args: Record<string, unknown>): string =>
   tool === 'make_artifact' ? (args.title ? `Making “${short(args.title)}”` : 'Making a file')
   : tool === 'hand_over' ? 'Waits for you at the computer' : did(tool, args);
 
+/** What a tool did, in words. Keystone's own have theirs here; a project's are named in the settings. */
 export function did(tool: string, args: Record<string, unknown>): string {
   const own: Record<string, () => string> = {
     query: () => 'Looked through what it holds',
     calculate: () => (args.label ? `Worked out: ${short(args.label)}` : 'Worked out a figure'),
     read_back: () => (args.search ? `Looked for “${short(args.search, 40)}” in what it read` : 'Read something again'),
     web_search: () => `Searched for “${short(args.query)}”`,
-    fetch_page: () => `Read ${host(args.url)}`,
-    browser_open: () => `Opened ${host(args.url)}`,
+    fetch_page: () => `Read ${hostOf(args.url)}`,
+    browser_open: () => `Opened ${hostOf(args.url)}`,
     browser_look: () => 'Looked at the page',
     browser_act: () => 'Used the page',
     screen_look: () => 'Looked at the screen',
@@ -64,7 +69,13 @@ export function did(tool: string, args: Record<string, unknown>): string {
     hand_over: () => 'Handed you the computer',
     make_artifact: () => 'Made a file',
     ask_user: () => 'Asked you',
-    propose_standing_agent: () => 'Suggested a job',
+    propose_standing_agent: () => (args.asked_for ? 'Set up a job' : 'Suggested a job'),
+    open_screen: () => `Opened ${short(args.place, 40)}`,
+    open_thread: () => `Began in the background: ${short(args.title, 40)}`,
+    make_agent: () => `Made the bot ${short(args.name, 40)}`,
+    change_agent: () => `Changed the bot ${short(args.name, 40)}`,
+    message_agent: () => `Wrote to ${short(args.to, 40)}`,
+    page_figure: () => `Read ${short(args.what, 40) || 'a figure'} on ${hostOf(args.url)}`,
     add_todo: () => 'Wrote on your to-do list',
     todos: () => 'Read your to-do list',
     read_notes: () => 'Read your notes',
