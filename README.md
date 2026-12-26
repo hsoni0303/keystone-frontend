@@ -4,9 +4,9 @@ The web frontend of [keystone-agents](https://github.com/hsoni0303/keystone-agen
 server and it is ready: a chat with a board beside it, a personal assistant that works while you are away, live
 calls, and the agents' browser to watch. Use the whole app, some of its parts, or single parts in a page of your own.
 
-![A chat with an answer, and the table behind it on the board](docs/chat.png)
+[![Play the film: the features one after the other, in 2:48](docs/film.jpg)](https://github.com/hsoni0303/keystone-travel-demo/blob/main/docs/film.mp4)
 
-[![Play the film: 100 seconds of this page at work](docs/film.jpg)](https://github.com/hsoni0303/keystone-travel-demo/blob/main/docs/film.mp4)
+![A chat with an answer, and the table behind it on the board](docs/chat.png)
 
 ## Connect it to your server
 
