@@ -1,0 +1,10 @@
+{"type": "RUN_STARTED", "threadId": "t4-1798220981", "runId": "a7819282fa3c", "protocolVersion": "1.0"}
+{"type": "CUSTOM", "name": "keystone.agent.started", "value": {"type": "agent.started", "data": {"agent": "festival", "kind": "orchestrator"}, "run_id": "ee19d8e13b654f5e9b98bc477b041fd9", "agent": "root", "call_id": null, "at": "2026-12-25T17:49:49.985179Z"}}
+{"type": "CUSTOM", "name": "keystone.chat.titled", "value": {"type": "chat.titled", "data": {"thread_id": "t4-1798220981", "title": "Confirm Copper Kettle Stall"}, "run_id": null, "agent": "festival", "call_id": null, "at": "2026-12-25T17:49:50.744525Z"}}
+{"type": "TOOL_CALL_START", "toolCallId": "chatcmpl-tool-b8890dab8482ad77", "toolCallName": "confirm_stall"}
+{"type": "TOOL_CALL_ARGS", "toolCallId": "chatcmpl-tool-b8890dab8482ad77", "delta": "{\"stall\": \"Copper"}
+{"type": "TOOL_CALL_ARGS", "toolCallId": "chatcmpl-tool-b8890dab8482ad77", "delta": " Kettle"}
+{"type": "TOOL_CALL_ARGS", "toolCallId": "chatcmpl-tool-b8890dab8482ad77", "delta": "\"}"}
+{"type": "TOOL_CALL_END", "toolCallId": "chatcmpl-tool-b8890dab8482ad77"}
+{"type": "CUSTOM", "name": "on_interrupt", "value": "{\"action_requests\": [{\"name\": \"confirm_stall\", \"args\": {\"stall\": \"Copper Kettle\"}, \"description\": \"confirm_stall would run with:\\n\\n```json\\n{\\\"stall\\\": \\\"Copper Kettle\\\"}\\n```\"}], \"review_configs\": [{\"action_name\": \"confirm_stall\", \"allowed_decisions\": [\"approve\", \"edit\", \"reject\", \"respond\"]}]}"}
+{"type": "RUN_FINISHED", "threadId": "t4-1798220981", "runId": "a7819282fa3c", "usage": [{"provider": "openai", "model": "qwen3.8-flash-next", "inputTokens": 9042, "outputTokens": 68, "totalTokens": 9110, "reasoningTokens": 34}]}

@@ -1,0 +1,167 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans/standard.css';
+@source './';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ks-ground: #ffffff;
+  --ks-side: #f6f7f7;
+  --ks-card: #ffffff;
+  --ks-soft: #eef0f0;
+  --ks-line: #dfe3e3;
+  --ks-ink: #15191a;
+  --ks-quiet: #5a6467;
+  --ks-accent: #0f6b66;
+  --ks-accent-soft: #e2f0ee;
+  --ks-warn: #8f5200;
+  --ks-warn-soft: #fbf0df;
+  --ks-bad: #b3261e;
+}
+.dark {
+  color-scheme: dark;
+  --ks-ground: #131617;
+  --ks-side: #0e1011;
+  --ks-card: #1a1e1f;
+  --ks-soft: #24292b;
+  --ks-line: #30373a;
+  --ks-ink: #edf0f0;
+  --ks-quiet: #a0abae;
+  --ks-accent: #6cc7bf;
+  --ks-accent-soft: #17302e;
+  --ks-warn: #e9b063;
+  --ks-warn-soft: #32270f;
+  --ks-bad: #ff8d85;
+}
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-ground: var(--ks-ground);
+  --color-side: var(--ks-side);
+  --color-card: var(--ks-card);
+  --color-soft: var(--ks-soft);
+  --color-line: var(--ks-line);
+  --color-ink: var(--ks-ink);
+  --color-quiet: var(--ks-quiet);
+  --color-accent: var(--ks-accent);
+  --color-accent-soft: var(--ks-accent-soft);
+  --color-warn: var(--ks-warn);
+  --color-warn-soft: var(--ks-warn-soft);
+  --color-bad: var(--ks-bad);
+}
+@layer base {
+  .ks {
+    font-family: var(--font-sans);
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--ks-ink);
+    background: var(--ks-ground);
+    -webkit-font-smoothing: antialiased;
+  }
+  .ks *,
+  .ks-over * {
+    border-color: var(--ks-line);
+  }
+  .ks button:not(:disabled),
+  .ks-over [role^='menuitem'] {
+    cursor: pointer;
+  }
+  .ks :focus-visible {
+    outline: 2px solid var(--ks-accent);
+    outline-offset: 2px;
+  }
+  .ks textarea:focus-visible,
+  .ks input:focus-visible {
+    outline: none;
+  }
+}
+.wide {
+  font-stretch: 108%;
+  letter-spacing: -0.015em;
+}
+.nums {
+  font-variant-numeric: tabular-nums;
+}
+/* an answer's text */
+.answer > * + * {
+  margin-top: 0.8em;
+}
+.answer {
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+.answer ul,
+.answer ol {
+  padding-left: 1.25em;
+  list-style: disc;
+}
+.answer ol {
+  list-style: decimal;
+}
+.answer li + li {
+  margin-top: 0.3em;
+}
+.answer li::marker {
+  color: var(--ks-quiet);
+}
+.answer h1,
+.answer h2,
+.answer h3 {
+  font-weight: 650;
+}
+.answer a {
+  color: var(--ks-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.answer code {
+  font-size: 0.9em;
+  background: var(--ks-soft);
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+}
+/* one box, two faces: send and stop */
+.swap {
+  display: grid;
+}
+.swap > * {
+  grid-area: 1 / 1;
+}
+.swap > [data-off] {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .swap > * {
+    transition:
+      opacity 0.16s,
+      transform 0.16s;
+  }
+  .swap > [data-off] {
+    transform: scale(0.7);
+  }
+  .stone {
+    animation: stone 1.8s ease-in-out infinite;
+  }
+  .busy {
+    animation: busy 1.6s ease-in-out infinite;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes stone {
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes busy {
+  50% {
+    opacity: 0.35;
+  }
+}
