@@ -14,6 +14,7 @@ import { inOrder, opening } from '@/lib/lasting';
 import { go, usePlace } from '@/lib/nav';
 import { crew, type Run } from '@/lib/run';
 import { split } from '@/lib/split';
+import { Text } from './text';
 import { Badge, Button, Empty, Icon, Lines, Menu, useNow, type Choice } from '@/ui';
 import { Figure, type Mood } from '@/ui/figure';
 import { doing } from './activity';
@@ -151,26 +152,18 @@ const Said = memo(function Said({ question, answer, run, live, shown }: { questi
 const NOTHING = /^nothing to tell\.?$/i;
 /** Whose turn it is in a group chat. */
 const NEXT = /^(.+) is next$/;
-/** What a bot, or the assistant, wrote to the one of this chat. Whose turn it is in a group needs no words. */
+/** What a bot, or the assistant, wrote to the one of this chat: one line that opens. Whose turn it is in a group needs no words. */
 function Wrote({ text }: { text: string }) {
   const [, name, said] = /^([^:\n]{1,80}): ([\s\S]+)$/.exec(text) ?? [];
-  const { with: with_ } = useRoom();
   const its = useIts();
   const own = useOwn(useParts()('agents')).data?.some(a => a.name === name);
   if (!name) return null;
   const face = own ? { of: name, name } : its;
-  if (with_ === 'bot')
-    return (
-      <details className="group/wrote justify-self-center text-center text-[12.5px] text-quiet">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full px-2 py-0.5 hover:bg-soft [&::-webkit-details-marker]:hidden">Message from <Figure of={face.of} still size={18} mood="idle" /> <span className="text-ink">{face.name}</span></summary>
-        <p className="mx-auto max-w-md pt-1 text-pretty wrap-anywhere whitespace-pre-wrap">{said}</p>
-      </details>
-    );
   return (
-    <div className={cn(LEFT, 'rise flex items-start gap-2.5')}>
-      <Figure of={face.of} still size={30} mood="idle" className="mt-0.5" />
-      <span className="min-w-0 border-l-2 pl-3"><span className="block text-[12.5px] text-quiet">{face.name} wrote</span><span className="block text-pretty wrap-anywhere whitespace-pre-wrap">{said}</span></span>
-    </div>
+    <details className="group/wrote justify-self-center text-center text-[12.5px] text-quiet">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full px-2 py-0.5 hover:bg-soft [&::-webkit-details-marker]:hidden">Message from <Figure of={face.of} still size={18} mood="idle" /> <span className="text-ink">{face.name}</span></summary>
+      <div className="answer mx-auto max-w-md pt-1 text-left wrap-anywhere"><Text>{said}</Text></div>
+    </details>
   );
 }
 /** While it works: what it does now, and for how long. */
@@ -210,7 +203,7 @@ function Told({ of: m }: { of: Message }) {
   return (
     <article aria-label={news.name} className="group/told grid grid-cols-1">
       <Bubble className="max-w-[min(94%,38rem)]">
-        <div className={cn(!all && 'max-h-52 overflow-hidden mask-b-from-70%')}><Plain text={m.content} /></div>
+        <div className={cn(!all && 'max-h-52 overflow-hidden mask-b-from-70%')}><div className="answer"><Text>{split(m.content).main}</Text></div></div>
       </Bubble>
       <div className="flex flex-wrap items-center pt-1 pl-2">
         {!all && <Button small look="quiet" onClick={() => setAll(true)}>Show all</Button>}
@@ -222,7 +215,6 @@ function Told({ of: m }: { of: Message }) {
     </article>
   );
 }
-const Plain = ({ text }: { text: string }) => <div className="answer whitespace-pre-line">{split(text).main.replace(/\*\*/g, '')}</div>;
 
 /** A card in the conversation for something that goes on by itself. */
 const Thing = ({ label, title, say, end, children }: { label: string; title: string; say: ReactNode; end: ReactNode; children?: ReactNode }) => (

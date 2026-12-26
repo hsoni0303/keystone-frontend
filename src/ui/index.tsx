@@ -210,9 +210,9 @@ export function Large({ name, close, acts, children }: { name: string; close: ()
     </dialog>, document.body);
 }
 
-/** One line of a list: what it is, what is said of it, and what can be done. */
-export function Row({ icon, title, say, end, go, className }: {
-  icon?: ReactNode; title: ReactNode; say?: ReactNode; end?: ReactNode; go?: () => void; className?: string;
+/** One line of a list: what it is, what is said of it, and what can be done. `under`: what is too long for a line. */
+export function Row({ icon, title, say, end, under, go, className }: {
+  icon?: ReactNode; title: ReactNode; say?: ReactNode; end?: ReactNode; under?: ReactNode; go?: () => void; className?: string;
 }) {
   const inner = (
     <>
@@ -224,7 +224,7 @@ export function Row({ icon, title, say, end, go, className }: {
     </>
   );
   return (
-    <li className={cn('flex min-h-11 gap-2 border-b py-2 last:border-0', say ? 'items-start' : 'items-center', className)}>
+    <li className={cn('flex min-h-11 flex-wrap gap-2 border-b py-2 last:border-0', say ? 'items-start' : 'items-center', className)}>
       {go ? (
         <button onClick={go} className="-mx-2 -my-1 flex min-w-0 flex-1 items-start gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-soft">
           {inner}
@@ -233,6 +233,7 @@ export function Row({ icon, title, say, end, go, className }: {
         <span className="flex min-w-0 flex-1 items-start gap-3">{inner}</span>
       )}
       {end && <span className="flex shrink-0 items-center gap-1">{end}</span>}
+      {under && <div className="w-full pl-8">{under}</div>}
     </li>
   );
 }

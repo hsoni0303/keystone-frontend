@@ -10,9 +10,11 @@ import { Text } from './text';
 const ending = (name: string) => name.split('.').pop()!.toLowerCase();
 const PICTURE: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
 const READ = new Set(['xlsx', 'xlsm', 'xls', 'xlsb', 'ods', 'csv', 'tsv', 'docx', 'pptx', 'log', 'html', 'htm']);
+/** Shown letter by letter, with the lines they have. */
+const PLAIN = new Set(['txt', 'py', 'js', 'ts', 'sh', 'sql', 'json', 'yaml', 'yml', 'toml', 'css', 'xml', 'r']);
 export const isPicture = (name: string) => ending(name) in PICTURE;
 /** Whether a file can be looked at here. */
-export const canShow = (name: string) => isPicture(name) || READ.has(ending(name)) || ['pdf', 'md', 'txt'].includes(ending(name));
+export const canShow = (name: string) => isPicture(name) || READ.has(ending(name)) || PLAIN.has(ending(name)) || ['pdf', 'md'].includes(ending(name));
 
 /** A file as an address for the page: the request needs our headers, which a picture can't send. */
 export function useBlob(at: string | null, type: string) {
@@ -39,7 +41,7 @@ export function Preview({ at, name }: { at: string; name: string }) {
   const kind = ending(name);
   if (isPicture(name)) return <div className="min-h-0 flex-1 overflow-auto p-4"><Picture at={at} name={name} className="mx-auto max-w-full rounded-lg bg-white" /></div>;
   if (kind === 'pdf') return <Pdf at={at} name={name} />;
-  if (kind === 'md' || kind === 'txt') return <Words at={at} />;
+  if (kind === 'md' || PLAIN.has(kind)) return <Words at={at} plain={kind !== 'md'} />;
   return READ.has(kind) ? <Read at={at} name={name} /> : <Empty>No preview. Download it to open it.</Empty>;
 }
 
@@ -48,9 +50,10 @@ function Pdf({ at, name }: { at: string; name: string }) {
   return url ? <iframe src={`${url}#toolbar=0&view=FitH`} title={name} className="min-h-[60vh] w-full flex-1 bg-white" /> : <Lines />;
 }
 
-function Words({ at }: { at: string }) {
+function Words({ at, plain }: { at: string; plain: boolean }) {
   const { data, error } = useQuery({ queryKey: ['words', at], queryFn: async () => (await send(at)).text() });
   if (error) return <Empty>{why(error)}</Empty>;
+  if (data !== undefined && plain) return <pre className="min-h-0 flex-1 overflow-auto px-6 py-4 font-mono text-[12.5px] leading-relaxed">{data}</pre>;
   return data === undefined ? <Lines /> : <div className="answer min-h-0 flex-1 overflow-y-auto px-6 py-4"><Text>{data}</Text></div>;
 }
 

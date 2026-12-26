@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { call, why } from '@/lib/api';
 import { ask, InRoom, main, newChat, theirs, useChat } from '@/lib/chat';
 import { firstAgent, useAgents, useChats, useComputer, useDo, useJobs, useOwn, useParts, useRuns, useTheirs, useUnread, type Agent, type ChatRow, type Job, type JobRun, type OwnAgent } from '@/lib/data';
-import { cn, when } from '@/lib/format';
+import { cn, plain, when } from '@/lib/format';
 import { go, toChat, usePlace } from '@/lib/nav';
 import { Button, Empty, Icon, Lines, Menu, Pills, Search, useWide } from '@/ui';
 import { sure } from '@/ui/ask';
@@ -273,8 +273,6 @@ function Report({ of: r, fresh }: { of: JobRun; fresh: boolean }) {
     </button>
   );
 }
-/** A text without its tables and the marks of its headings, lists and figures. */
-const plain = (text: string) => text.replace(/^\s*\|.*$/gm, '').replace(/^[#>\-*\s]+/gm, '').replace(/[*_`]+|\[\^?[\w.-]+\]/g, '').replace(/\s+/g, ' ').trim();
 const Asked = ({ of: c }: { of: ChatRow }) => (
   <button className={LINE} onClick={() => toChat(c.id)}>
     <MessageSquareIcon className="mt-1 size-4 justify-self-center text-quiet" />

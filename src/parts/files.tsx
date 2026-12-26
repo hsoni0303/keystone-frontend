@@ -8,7 +8,7 @@ import { config } from '@/lib/config';
 import { download, useDo } from '@/lib/data';
 import { cn, size, words } from '@/lib/format';
 import type { MadeFile } from '@/lib/run';
-import { Button, Icon, Menu } from '@/ui';
+import { Button, Empty, Icon, Menu } from '@/ui';
 import { canShow, isPicture, Picture, Preview } from './preview';
 
 export const madeAt = (thread: string, made: MadeFile, name: string) => `/threads/${thread}/artifacts/${made.id}/files/${encodeURIComponent(name)}`;
@@ -60,7 +60,7 @@ export function Made({ made, whole }: { made: MadeFile; whole?: boolean }) {
       </figcaption>
       {frame}
       {whole && pictures.length > 0 && <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-4 pb-4">{pictures.map(f => <Picture key={f.name} at={madeAt(thread, made, f.name)} name={f.name} className="mx-auto max-w-full rounded-lg border bg-white" />)}</div>}
-      {read && <Preview at={madeAt(thread, made, read.name)} name={read.name} />}
+      {read ? <Preview at={madeAt(thread, made, read.name)} name={read.name} /> : whole && !pictures.length && made.kind !== 'app' && !page && <Empty>No preview. Download it to open it.</Empty>}
     </figure>
   );
 }

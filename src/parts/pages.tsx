@@ -15,6 +15,7 @@ import { go, toChat } from '@/lib/nav';
 import { Button, Empty, Field, Icon, Lines, Menu, OnOff, Page, Row, Section, Sure } from '@/ui';
 import { sure } from '@/ui/ask';
 import { DraftCard } from './drafts';
+import { Text } from './text';
 import { Group, Instructions, Set } from './settings';
 
 const WAITS: Record<string, string> = {
@@ -135,8 +136,8 @@ export function JobList({ of }: { of: Job[] }) {
           icon={j.state === 'paused' ? <CirclePauseIcon /> : <AlarmClockIcon />}
           title={j.name}
           say={<>{[SAYS[j.state], here(j.runs), j.trouble].filter(Boolean).join(' · ')}
-            {(open === j.id || j.state === 'proposed') && <span className="rise block pt-1.5 text-ink">{j.goal}{j.next_at && <span className="block pt-1 text-quiet">Next {when(j.next_at)}</span>}</span>}
-            {trial?.of === j.id && <Tried of={trial.found} />}</>}
+            {(open === j.id || j.state === 'proposed') && <span className="rise block pt-1.5 text-ink">{j.goal}{j.next_at && <span className="block pt-1 text-quiet">Next {when(j.next_at)}</span>}</span>}</>}
+          under={trial?.of === j.id && <Tried of={trial.found} />}
           go={() => setOpen(open === j.id ? undefined : j.id)}
           end={
             <>
@@ -159,9 +160,9 @@ export function JobList({ of }: { of: Job[] }) {
 
 /** What came of trying it out; without it, that this goes on. */
 export const Tried = ({ of }: { of?: Trial }) => (
-  <span role="status" className="rise my-1.5 block border-l-2 pl-3 whitespace-pre-wrap text-ink">
-    {of ? [of.error ?? of.text, of.report].filter(Boolean).join('\n\n') : <span className="busy text-quiet">Tries it out. Nothing is changed or sent.</span>}
-  </span>
+  <div role="status" className="rise answer my-1.5 border-l-2 pl-3 text-ink">
+    {of ? <Text>{[of.error ?? of.text, of.report].filter(Boolean).join('\n\n')}</Text> : <span className="busy text-quiet">Tries it out. Nothing is changed or sent.</span>}
+  </div>
 );
 
 function AddLine({ say, add }: { say: string; add: (text: string) => Promise<unknown> }) {

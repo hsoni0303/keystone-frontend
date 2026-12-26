@@ -13,7 +13,8 @@ export const words = (name: string) => {
 export const first = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** Times of the person's own zone need no zone behind them. */
-export const here = (text: string) => text.replace(` (${HERE})`, '');
+const OFFSET = new Intl.DateTimeFormat('en', { timeZoneName: 'longOffset' }).formatToParts().find(p => p.type === 'timeZoneName')!.value.replace('GMT', '') || '+00:00';
+export const here = (text: string) => text.replace(` (${HERE})`, '').replace(` ${OFFSET}`, '');
 export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** How long something took, or takes. */
@@ -86,3 +87,5 @@ export function did(tool: string, args: Record<string, unknown>): string {
   const about = Object.values(args).find(v => typeof v === 'string' && v.length < 60);
   return `${config().tools?.[tool] ?? words(tool)}${about ? `: ${about}` : ''}`;
 }
+/** A text without its tables and the marks of its headings, lists and figures. */
+export const plain = (text: string) => text.replace(/^\s*\|.*$/gm, '').replace(/^[#>\-*\s]+/gm, '').replace(/[*_`]+|\[\^?[\w.-]+\]/g, '').replace(/\s+/g, ' ').trim();

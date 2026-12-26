@@ -8,7 +8,7 @@ import { main, useChat, useRoom, type Queued } from '@/lib/chat';
 import { depthChoices, firstAgent, RESEARCH, useAgents, useCan, useDepths, useDo, useParts, useResearch } from '@/lib/data';
 import { UNNAMED } from '@/lib/companion';
 import { ASSISTANT, useFace } from '@/lib/face';
-import { cn, size, words } from '@/lib/format';
+import { cn, plain, size, words } from '@/lib/format';
 import { usePlace } from '@/lib/nav';
 import { Button, CHOICE, Icon, Menu, useNow, type Choice } from '@/ui';
 import { HelpersLine, lastRun } from './helpers';
@@ -118,7 +118,7 @@ export function Composer({ over }: { over?: boolean }) {
   const small = !matchMedia('(min-width: 40rem)').matches; // there the depth has no room in the line
   const plus = !records && more.length > 0 && <Menu align="start" choices={small && deeper.length ? [...more, { say: `Depth: ${depth && depth !== RESEARCH ? words(depth) : 'Normal'}`, of: deeper }] : more}><Icon name="Add files, or look deeper" className="rounded-full"><PlusIcon /></Icon></Menu>;
   return (
-    <div className="mx-auto grid w-full max-w-[48rem] gap-2 px-4 pb-4" onDragOver={e => e.preventDefault()}>
+    <div className="mx-auto grid w-full max-w-[48rem] grid-cols-1 gap-2 px-4 pb-4" onDragOver={e => e.preventDefault()}>
       {over && can('files') && <div onDragOver={e => e.preventDefault()} onDrop={e => (e.preventDefault(), attach(e.dataTransfer.files))} className="absolute inset-2 z-30 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-ground/90 text-lg font-medium">Drop the files here</div>}
       {has('helpers') && !lasting && <HelpersLine open={panel === 'helpers'} />}
       <InLine />
@@ -260,7 +260,7 @@ function Item({ of: q, live, last }: { of: Queued; live: boolean; last: boolean 
   return (
     <li className="group flex min-h-10 items-center gap-1 border-t">
       <span className="nums w-5 text-[12.5px] text-quiet">{q.position}</span>
-      <span className="min-w-0 flex-1 truncate" title={q.text}>{q.text}</span>
+      <span className="min-w-0 flex-1 truncate" title={q.text}>{plain(q.text)}</span>
       <Icon name="Change it" className="size-8" onClick={() => setText(q.text)}><PencilIcon className="size-4!" /></Icon>
       <Menu
         choices={[
